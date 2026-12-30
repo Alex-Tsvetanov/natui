@@ -1,0 +1,222 @@
+% IV. Програмна реализация.
+\section{Програмна реализация}
+\label{sec:implementation}
+
+Разделът описва как проектните решения от Раздел~\ref{sec:design} са изразени в кода
+на \code{natui}: структурата на изграждане, реализацията на единната схема, паметта и
+сигналите, петте платформени слоя, AOT компилатора \code{natui-xamlc}, защитения агент
+\code{natui\_devflow} и автоматизираната проверка.
+
+\subsection{Обща структура и организация на компилацията}
+\label{subsec:code_structure}
+\label{subsec:build}
+
+Изходният код е разделен на публични заглавни файлове (\code{include/natui/}, общо
+\natuiPublicHeaders{} файла), преносими реализации (\code{src/core}, \code{src/gfx},
+\code{src/layout}, \code{src/ui}, \code{src/os}, \code{src/hosting},
+\code{src/devflow}), пет платформени слоя (\code{src/platform/}) и инструменти
+(\code{tools/xamlc}, \code{tools/parity}, \code{tools/runners}).
+
+Компилацията е управлявана чрез \code{CMakePresets.json} с отделни конфигурации за
+всеки слой и проверка: \code{headless}, \code{headless-release}, \code{asan-ubsan},
+\code{tsan}, \code{tidy}, \code{maccatalyst}, \code{maccatalyst-release}, \code{ios},
+\code{android}, \code{linux-gtk4}, \code{windows-winui} и \code{windows-mingw}.
+Активирани са строги предупреждения като грешки (\code{-Wall -Wextra -Wpedantic -Werror}
+на Clang/GCC и \code{/W4 /WX} на MSVC), санитайзерите се прилагат едновременно върху
+\code{CXX} и \code{OBJCXX}, а \code{clang-tidy} е настроен с
+\code{WarningsAsErrors: '*'}. Инструментът \code{ccache} кешира компилираните единици
+на чистото ядро между конфигурациите.
+
+В \code{CMakeLists.txt} инвариантът за Debug-само \code{NATUI\_DEVFLOW} е защитен
+още при конфигуриране: опит за активирането му в \code{Release} или \code{MinSizeRel}
+прекратява изграждането с \code{FATAL\_ERROR}, а библиотеката никога не се експортира
+като \code{PUBLIC} в инсталираните цели.
+
+\subsection{Реализация на единната схема и бюджета за памет}
+\label{subsec:handler_impl}
+\label{subsec:binding_impl}
+
+Единната схема в \code{include/natui/ui/schema\_defs.hpp} описва \natuiControls{}
+контроли, \natuiProperties{} свойства и \natuiEvents{} събития. Листинг~\ref{lst:schema_excerpt}
+показва откъс от реалната дефиниция:
+
+\begin{lstlisting}[caption={Откъс от единната схема (\code{include/natui/ui/schema\_defs.hpp})},
+  label={lst:schema_excerpt}]
+#define NATUI_SCHEMA_CONTROLS(X) \
+    X(window, "Window", true, "Content") \
+    X(content_page, "ContentPage", true, "Content") \
+    X(label, "Label", false, "Text") \
+    X(button, "Button", false, "Text") \
+    /* ... общо 51 контроли ... */
+
+#define NATUI_SCHEMA_PROPERTIES(P) \
+    P(is_visible, "IsVisible", boolean, bool, true, \
+      k_flag_affects_measure | k_flag_affects_arrange) \
+    P(opacity, "Opacity", floating, double, 1.0, k_flag_affects_paint) \
+    P(background_color, "BackgroundColor", color, natui::gfx::color, \
+      (natui::gfx::color{0.0F, 0.0F, 0.0F, 0.0F}), k_flag_affects_paint) \
+    /* ... общо 150 свойства ... */
+\end{lstlisting}
+
+От същите макроси \code{include/natui/core/schema.hpp} генерира изброимите типове и
+256-битовата маска \code{prop\_dirty\_mask}, със статична проверка
+\code{static\_assert(static\_cast<std::size\_t>(prop\_id::count\_) <= 256)}.
+
+Бюджетът за памет на \code{natui::ui::node} се проверява автоматично в
+\code{tests/core/core\_and\_allocation\_tests.cpp} чрез локален брояч в
+\code{operator new}:
+
+\begin{lstlisting}[caption={Автоматична проверка на бюджета за заделяния (\code{core\_and\_allocation\_tests.cpp})},
+  label={lst:alloc_test}]
+TEST(allocation_budget, unstyled_button_performs_at_most_one_heap_allocation)
+{
+    std::unique_ptr<natui::ui::node> btn;
+    std::size_t allocs = 0;
+    {
+        const alloc_scope scope;
+        btn = natui::ui::node::create(natui::core::control_kind::button);
+        allocs = scope.count();
+    }
+    EXPECT_LE(allocs, 1U + proxy_overhead);
+    EXPECT_EQ(btn->allocated_property_slots(), 0U);
+    EXPECT_FALSE(btn->has_extras());
+    EXPECT_LE(sizeof(natui::ui::node), 256U);
+}
+\end{lstlisting}
+
+\subsection{Безопасни манипулатори и сигнали}
+\label{subsec:events_impl}
+
+Всяка граница между C++ и операционната система предава единствено 64-битов
+\code{node\_handle} (32-битов индекс на слот и 32-битово поколение). Реализацията в
+\code{include/natui/core/handle\_table.hpp} гарантира, че след \code{remove(h)}
+поколението се увеличава (никога не става 0, запазено за невалиден манипулатор), така че
+всяко закъсняло OS извикване получава \code{nullptr} вместо висящ указател.
+
+В обратната посока събитията в \code{include/natui/core/signal.hpp} правят моментна
+снимка на вектора от \code{shared\_ptr<slot\_state>} преди излъчване и проверяват
+атомарния признак \code{alive.load(std::memory\_order\_acquire)} за всеки слот.
+Унищожаването или разкачането на съседен абонат по време на \code{emit()} е напълно
+безопасно и е покрито от модулен тест под ASan/UBSan и TSan.
+
+\subsection{Реализация на платформените слоеве}
+\label{subsec:platform_impl}
+\label{subsec:layout_impl}
+
+Всички пет платформени слоя живеят под \code{src/platform/} и имплементират
+интерфейса \code{native\_peer} (\code{include/natui/ui/native\_peer.hpp}):
+
+\begin{center}
+\begin{tabular}{@{}L{2.8cm}L{4.8cm}L{6.0cm}@{}}
+\hline
+\textbf{Слой} & \textbf{Файл(ове)} & \textbf{Особеност на границата} \\
+\hline
+\code{apple\_uikit} & \code{uikit\_backend.mm} & общ UIKit слой за iOS и Mac Catalyst (ARC, \code{NatuiControlTarget}) \\
+\code{android}      & \code{android\_backend.cpp}, \code{jni\_checked.hpp}, \code{NatuiBridge.java} & \code{PushLocalFrame}/\code{PopLocalFrame} + \code{ExceptionCheck()} \\
+\code{windows}      & \code{winui3\_backend.cpp}, \code{mingw\_\allowbreak{}probe\_\allowbreak{}backend.cpp} & пълна WinUI~3 / Direct2D / C++/WinRT реализация \\
+\code{linux\_gtk4}  & \code{gtk4\_backend.cpp} & реални GTK4 джаджи, \code{g\_signal\_handler\_disconnect} \\
+\code{headless}     & \code{headless\_backend.cpp} & лек записващ peer без графична среда \\
+\hline
+\end{tabular}
+\end{center}
+
+За разлика от по-ранния прототип, в който слоят за Windows поддържаше само прозорец,
+страница, разположение, надпис и бутон, \code{winui3\_backend.cpp} в \code{natui} е
+\textbf{пълноценен слой}, преминаващ всички \boardPages{} страници от сравнителния
+корпус с висока степен на съвпадение (§\ref{subsec:agreement}).
+
+Пример за безопасен обратен сигнал от UIKit (\code{src/platform/apple\_uikit/uikit\_backend.mm},
+редове 1511--1523): \code{NatuiControlTarget} не съхранява суров указател към
+\code{ui::node}, а единствено \code{nodeHandleRaw} и контекста, като разрешава
+манипулатора безопасно при всяко докосване:
+
+\begin{lstlisting}[caption={Безопасно препращане на натискане на \code{UIButton} през \code{node\_handle}},
+  label={lst:uikit_action}]
+- (void)handleButtonTap:(UIButton*)sender
+{
+    (void)sender;
+    natui::ui::ui_context* const ctx = self.context;
+    const natui::core::node_handle h{self.nodeHandleRaw};
+    if (ctx != nullptr && !h.is_null())
+    {
+        if (natui::ui::node* const n = ctx->resolve(h); n != nullptr)
+        {
+            n->send_clicked();
+        }
+    }
+}
+\end{lstlisting}
+
+\subsection{Реализация на AOT компилатора \code{natui-xamlc}}
+\label{subsec:xaml_impl}
+
+Компилаторът \code{natui-xamlc} (\code{tools/xamlc/}) чете същите XAML файлове, които
+използва и еталонното приложение .NET MAUI, и генерира двойка \code{.xaml.hpp} /
+\code{.xaml.cpp} файлове, включвани в компилацията на целевото приложение. При
+кроскомпилация (iOS, Android, Windows) се подава предварително изграденият хост
+бинарник чрез \code{NATUI\_XAMLC\_HOST\_BIN}.
+
+Поддържат се \code{x:Class}, \code{x:Name}, компилирани \code{x:DataType} свързвания,
+\code{ResourceDictionary}, \code{\{StaticResource\}}, \code{\{DynamicResource\}},
+\code{\{AppThemeBinding\}}, \code{\{OnPlatform\}}, неявни и явни стилове
+(\code{Style}/\code{BasedOn}), \code{DataTemplate}, \code{ControlTemplate} и прикачени
+свойства (\code{Grid.Row}, \code{Grid.Column} и др.). Всички низови литерали минават
+през \code{escape\_cpp\_string}, имената на типове и променливи --- през
+\code{is\_valid\_cpp\_identifier}, а влагането е ограничено до 128 (XML) и 32
+(разширения на маркирането).
+
+\subsection{Отстранителният агент \code{natui\_devflow}}
+\label{subsec:devflow_impl}
+
+Агентът \code{natui\_devflow} (\code{src/devflow/agent.cpp}) предоставя локален
+HTTP/1.1 интерфейс само в Debug конфигурации за автоматизирано инспектиране и
+задвижване на интерфейса:
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item обвързване само към \code{127.0.0.1} с произволен свободен порт по подразбиране;
+\item 256-битов CSPRNG bearer токен, проверяван чрез \code{constant\_time\_equals};
+\item отхвърляне на всяка заявка със заглавка \code{Origin} (HTTP~403) за защита срещу
+      CSRF и проверка на \code{Host} срещу DNS rebinding;
+\item задължителен \code{Content-Type: application/json} на \code{POST}, проверка за
+      дублиран/невалиден \code{Content-Length}, ограничения 8~KiB за заглавки и 64~KiB
+      за тяло, и тайм-аут от 2~s срещу Slowloris;
+\item пренасочване на всички операции по UI дървото към главната нишка чрез
+      \code{hooks.dispatcher} и чисто спиране на нишката за приемане.
+\end{itemize}
+
+\subsection{Автоматизирана проверка и обхват на тестовете}
+\label{subsec:process}
+
+Тестовият пакет в \code{tests/} съдържа \textbf{\natuiTestCases{}} GTest тестови случая
+в 14 тестови файла, групирани в 4 бинарни пакета (\code{natui\_core\_tests},
+\code{natui\_devflow\_tests}, \code{natui\_xamlc\_tests}, \code{natui\_platform\_tests})
+плюс платформените изпълнители за iOS Simulator, Android APK Instrumentation, Windows
+WinUI~3 и Linux GTK4:
+
+\begin{table}[H]
+\caption{Разпределение на автоматизираните GTest случаи по модул}
+\label{tab:tests}
+\centering\small
+\begin{tabular}{@{}L{4.8cm}rL{6.2cm}@{}}
+\hline
+\textbf{Тестов файл / група} & \textbf{Случаи} & \textbf{Обхват} \\
+\hline
+\code{tests/core/}     & 16 & бюджет за заделяния, \code{handle\_table}, сигнали, стилове, свързвания, реконсилер \\
+\code{tests/layout/}   & 9  & измерване/подреждане за Stack, Grid, Flex, Absolute, Collection \\
+\code{tests/gfx/}      & 4  & злонамерени SVG пътища, крайни числа, гранични индекси \\
+\code{tests/xamlc/}    & 8  & AOT генерация, лимити на дълбочина, защита срещу C++ инжектиране \\
+\code{tests/devflow/}  & 2  & CSRF/\code{Origin}, \code{Host}, bearer токен, лимити и тайм-аут \\
+\code{tests/os/}       & 1  & ограничаване на пътища, http/https браузър, UTF-8 \\
+\code{tests/platform/} & 16 & реални джаджи: UIKit (5), Android (3), GTK4 (3), Windows (3), Headless (2) \\
+\code{tests/smoke\_tests.cpp} & 1 & базова проверка на връзките \\
+\hline
+\textbf{Общо} & \textbf{\natuiTestCases{}} & всички преминават без предупреждения \\
+\hline
+\end{tabular}
+\end{table}
+
+Последното изпълнение на \code{ctest --test-dir build/headless --output-on-failure}
+преминава \textbf{4/4} пакета за 0{,}45~s, а чистият бинарен файл на \code{natui-xamlc}
+в Release (\code{build/headless-release/tools/xamlc/natui-xamlc}) заема 1{,}09~MiB
+(1\,138\,408~B). Както и при всеки UI фреймуорк, модулните тестове покриват логиката и
+границите за сигурност, докато визуалното съответствие се проверява отделно от
+методиката в Раздел~\ref{sec:method}.

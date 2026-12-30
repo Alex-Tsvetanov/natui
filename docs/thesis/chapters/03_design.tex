@@ -1,0 +1,289 @@
+\section{Проектиране на системата}
+\label{sec:design}
+
+Разделът представя проектните решения на \code{natui}: слоестата структура без
+платформени директиви в ядрото, единната схема на контролите, двуфазното разположение,
+бюджета за заделяне на памет, декларативните дървета от стойности (\code{blueprint}) и
+архитектурата за сигурност по замисъл.
+
+\subsection{Синтез на общата структура}
+\label{subsec:structure}
+
+Архитектурата на \code{natui} е разделена на чисто преносимо ядро, спомагателни
+библиотеки, пет независими платформени слоя и AOT компилатор на XAML. Зависимостите сочат
+строго надолу: нито една единица в \code{natui\_core}, \code{natui\_gfx},
+\code{natui\_layout} или \code{natui\_ui} не съдържа \code{\#ifdef NATUI\_BACKEND\_*} и
+не включва заглавни файлове на операционна система \figref{fig:layers}.
+
+\begin{table}[H]
+\caption{Съответствие библиотека $\rightarrow$ директория $\rightarrow$ обем в \code{natui}}
+\label{tab:dirs}
+\centering\small
+\begin{tabular}{@{}L{3.2cm}ccL{6.8cm}@{}}
+\hline
+\textbf{Библиотека / модул} & \textbf{Загл.} & \textbf{Реал.} & \textbf{Отговорност} \\
+\hline
+\code{natui\_core}     & 19 & 7 & схема, \code{sparse\_property\_store}, \code{handle\_table}, сигнали, свързвания, стилове \\
+\code{natui\_gfx}      & 5  & 4 & цвят, геометрия, четки, пътища и ограничен SVG парсер \\
+\code{natui\_layout}   & 1  & 1 & двуфазен двигател за разположение (Stack, Grid, Flex, Absolute, Collection) \\
+\code{natui\_ui}       & 5  & 3 & \code{schema\_defs.hpp}, \code{node}, \code{blueprint}, \code{native\_peer} \\
+\code{natui\_os}       & 1  & 1 & канонични пътища в пакета, http/https браузър, UTF-8 проверки \\
+\code{natui\_devflow}  & 1  & 1 & локален HTTP/1.1 агент с токен (само в Debug) \\
+\code{natui\_hosting}  & 2  & 1 & жизнен цикъл на приложението и фабрика на платформата \\
+\code{src/platform/*}  & 1  & 11 & 5 слоя: UIKit, Android, Windows, GTK4, Headless \\
+\code{tools/xamlc}     & 3  & 4 & хост AOT компилатор \code{natui-xamlc} (\code{pugixml} само при изграждане) \\
+\hline
+\end{tabular}
+\end{table}
+\noindent\small Публичните заглавни файлове в \code{include/natui/} са общо \natuiPublicHeaders{}. За \code{src/platform/android/} са включени и придружаващите Java/JNI файлове (\code{NatuiBridge.java}).\normalsize
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=0.22cm,
+  lay/.style={draw, rounded corners=2pt, text width=7.8cm, align=center,
+              minimum height=0.62cm, inner sep=3pt, fill=blue!5}]
+  \node[lay, fill=orange!10] (xamlc) {\code{natui-xamlc} (само при изграждане) --- XAML $\rightarrow$ C++23};
+  \node[lay, below=0.38cm of xamlc] (host) {\code{natui\_hosting} --- приложение, прозорец, регистрация на backend};
+  \node[lay, below=of host, fill=red!8] (plat) {\code{src/platform/*} --- UIKit, Android (JNI), WinUI~3, GTK4, Headless};
+  \node[lay, below=of plat] (dev) {\code{natui\_devflow} (Debug) \quad|\quad \code{natui\_os} (гранични защити)};
+  \node[lay, below=of dev, fill=green!10] (ui) {\code{natui\_ui} --- \code{schema\_defs.hpp}, \code{node}, \code{blueprint}, \code{native\_peer}};
+  \node[lay, below=of ui] (layout) {\code{natui\_layout} --- измерване и подреждане};
+  \node[lay, below=of layout] (gfx) {\code{natui\_gfx} --- цвят, геометрия, четки, SVG};
+  \node[lay, below=of gfx] (core) {\code{natui\_core} --- схема, свойства, манипулатори, сигнали};
+
+  \draw[-Latex, thick] ([xshift=-0.45cm]host.west) -- ([xshift=-0.45cm]core.west)
+    node[midway, rotate=90, anchor=south, yshift=2pt] {зависимостите сочат надолу};
+
+  \draw[decorate, decoration={brace, amplitude=4pt}]
+    ([xshift=0.2cm]ui.north east) -- ([xshift=0.2cm]core.south east)
+    node[midway, right=5pt, align=left] {чисто ядро\\(нула \code{\#ifdef})};
+  \draw[decorate, decoration={brace, amplitude=4pt}]
+    ([xshift=0.2cm]plat.north east) -- ([xshift=0.2cm]plat.south east)
+    node[midway, right=5pt, align=left] {платформени\\реализации};
+\end{tikzpicture}
+\caption{Слоеста структура на \code{natui}. Чистото ядро не зависи от нито един графичен
+инструментариум и се преизползва директно от всички пет платформени слоя.}
+\label{fig:layers}
+\end{figure}
+
+\subsection{Единна схема като единствен източник на истина}
+\label{subsec:contracts}
+
+Ключовото опростяване спрямо класическите йерархии от виртуални класове и низови карти
+е \term{единната схема} в \code{include/natui/ui/schema\_defs.hpp}. Всяка контрола
+(\natuiControls{}), всяко свойство (\natuiProperties{}) и всяко събитие (\natuiEvents{})
+се декларират на едно място чрез три X-макроса:
+\code{NATUI\_SCHEMA\_CONTROLS}, \code{NATUI\_SCHEMA\_PROPERTIES} и
+\code{NATUI\_SCHEMA\_EVENTS}. Единният източник захранва четири потребителя едновременно:
+
+\begin{enumerate}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item статичните описателни таблици в \code{.rodata} (\code{src/core/schema.cpp});
+\item изброимите типове \code{control\_kind}, \code{prop\_id} и \code{event\_id} и
+      плавния C++ интерфейс (\code{ui::blueprint}, \code{ui::node});
+\item целочисленото диспечиране с 256-битова маска \code{prop\_dirty\_mask}
+      (\code{std::array<std::uint64\_t, 4>}) в платформените реализации;
+\item таблиците на AOT компилатора \code{natui-xamlc} за съпоставяне на XAML имена към
+      C++ извиквания.
+\end{enumerate}
+
+Предимството е структурно: добавянето на свойство на едно място автоматично го прави
+достъпно в ядрото, битовата маска за промени, компилатора на XAML и диагностиката ---
+без риск от разминаване на низови ключове между слоевете.
+
+\subsection{Проектиране на слоя за графични примитиви}
+\label{subsec:graphics_design}
+
+\code{natui\_gfx} предоставя компактни стойностни типове (\code{color}, \code{point},
+\code{size}, \code{rect}, \code{thickness}, \code{corner\_radius}, \code{paint},
+\code{path}) и собствен парсер на SVG документи и пътища (\code{svg\_document.cpp},
+\code{svg\_path\_parser.cpp}). Всички числови стойности се валидират за крайност
+(\code{std::isfinite}) и се парсват с \code{std::from\_chars}; парсерът подсигурява
+всеки стек и индекс срещу празни преходи и преливания --- директна защита срещу
+дефектите тип повреждане на купчината и безкрайни цикли, открити в прототипа при одита.
+
+\subsection{Договорът \code{native\_peer} и битовата маска за промени}
+\label{subsec:handler_design}
+
+Вместо наследствена йерархия от десетки виртуални класове за всяка контрола,
+\code{natui\_ui} дефинира един компактен интерфейс \code{native\_peer} и фабрика
+\code{native\_peer\_factory} (\code{include/natui/ui/native\_peer.hpp}). Всяка
+платформена реализация имплементира шест основни операции: \code{mount},
+\code{unmount}, \code{flush\_properties(owner, dirty\_mask)}, \code{measure},
+\code{arrange} и вмъкване/премахване на дъщерен \code{native\_peer}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=1.6cm,
+  st/.style={draw, rounded corners=3pt, align=center, inner sep=4pt, minimum height=0.8cm,
+             text width=2.4cm}, ar/.style={-Latex, thick}]
+  \node[st, fill=gray!10] (d) {създаден възел\\\scriptsize без peer};
+  \node[st, fill=orange!12, right=of d] (c) {монтиран\\\scriptsize \code{node\_handle}};
+  \node[st, fill=green!12, right=of c] (o) {синхронизиран\\\scriptsize \code{dirty\_mask = 0}};
+  \node[st, fill=red!8, below=1.4cm of c] (u) {размонтиран\\\scriptsize handle инвалидиран};
+  \draw[ar] (d) -- node[above,font=\scriptsize] {\code{mount()}} (c);
+  \draw[ar] (c) -- node[above,font=\scriptsize] {\code{flush()}} (o);
+  \draw[ar] (o.north) -- ++(0,0.45) -| node[pos=0.25,above,font=\scriptsize] {промяна на свойство} (c.north);
+  \draw[ar] (o.south) |- node[pos=0.25,right,font=\scriptsize] {\code{unmount()}} (u.east);
+  \draw[ar] (c.south) -- (u.north);
+\end{tikzpicture}
+\caption{Двуфазен жизнен цикъл на \code{native\_peer}. При \code{unmount()} манипулаторът
+в \code{handle\_table} се инвалидира и платформените делегати се разкачат детерминистично.}
+\label{fig:handler_lifecycle}
+\end{figure}
+
+Проверката дали дадено свойство е променено е битова операция за $O(1)$
+(\code{dirty\_mask.test(prop\_id::text)}) --- без сравнение на низове, без хеширане и
+без \code{dynamic\_cast}.
+
+\subsection{Проектиране на алгоритмите за разположение}
+\label{subsec:layout_design}
+
+Разположението живее изцяло в \code{natui\_layout} (\code{src/layout/layout\_engine.cpp})
+и обработва всички контейнери: \code{VerticalStackLayout},
+\code{HorizontalStackLayout}, \code{StackLayout}, \code{Grid}, \code{FlexLayout},
+\code{AbsoluteLayout}, \code{Border}, \code{Frame}, \code{ScrollView},
+\code{ContentView}, \code{RefreshView}, \code{SwipeView} и \code{CollectionView} /
+\code{CarouselView}. Платформените контроли участват само чрез операцията
+\code{measure(w, h)} за измерване на естествения си размер и \code{arrange(rect)} за
+позициониране.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=0.6cm,
+  b/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, text width=3.6cm,
+            minimum height=0.7cm}, ar/.style={-Latex, thick}]
+  \node[b, fill=blue!6] (m1) {родител: ограничения\\(ширина, височина)};
+  \node[b, fill=blue!6, below=of m1] (m2) {дете: желан размер\\\emph{плюс} външния отстъп};
+  \node[b, fill=blue!6, below=of m2] (m3) {родител: сумарен\\желан размер};
+  \node[b, fill=green!10, right=2.4cm of m1] (a1) {родител: окончателни\\граници};
+  \node[b, fill=green!10, below=of a1] (a2) {дете: рамка\\\emph{минус} външния отстъп};
+  \node[b, fill=green!10, below=of a2] (a3) {окончателна позиция};
+  \draw[ar] (m1) -- (m2); \draw[ar] (m2) -- (m3);
+  \draw[ar] (a1) -- (a2); \draw[ar] (a2) -- (a3);
+  \draw[ar] (m3.east) .. controls +(1.2,0) and +(-1.2,0) .. (a1.west);
+  \node[above=1pt of m1, font=\bfseries] {измерване};
+  \node[above=1pt of a1, font=\bfseries] {подреждане};
+  \node[note, below=0.55cm of a3, xshift=-2.1cm, text width=7.6cm]
+    {Външният отстъп се \emph{прибавя} при измерване и се \emph{изважда} при подреждане;
+     несъответствие между двете фази изкривява всеки вложен контейнер (§\ref{subsec:taxonomy}).};
+\end{tikzpicture}
+\caption{Двуфазният модел на разположението и симетрията на външния отстъп.}
+\label{fig:measure_arrange}
+\end{figure}
+
+При \code{Grid} измеренията се разрешават в строг ред \figref{fig:grid_resolve}:
+абсолютни $\rightarrow$ автоматични $\rightarrow$ пропорционални (с отделно
+разпределяне на излишъка за клетки, обхващащи повече от един ред или колона), а при
+\code{arrange} преразпределението се повтаря спрямо окончателната рамка.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=0.52cm,
+  s/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, text width=4.2cm,
+            minimum height=0.62cm}, ar/.style={-Latex, thick}]
+  \node[s, fill=blue!6] (a) {1. абсолютни: стойността е дадена};
+  \node[s, fill=blue!6, below=of a] (b) {2. автоматични: max от клетките};
+  \node[s, fill=blue!6, below=of b] (c) {3. пропорционални: остатъкът по тегло};
+  \node[s, fill=orange!12, below=of c, text width=6.8cm] (d)
+     {обхванати клетки (span $>$ 1): излишъкът отива към пропорционалните, иначе към автоматичните};
+  \node[s, fill=green!12, below=of d, text width=6.8cm] (e)
+     {повторно разпределяне при \code{arrange} спрямо окончателните граници};
+  \draw[ar] (a)--(b); \draw[ar] (b)--(c); \draw[ar] (c)--(d); \draw[ar] (d)--(e);
+\end{tikzpicture}
+\caption{Разрешаване на измеренията в \code{Grid}.}
+\label{fig:grid_resolve}
+\end{figure}
+
+\subsection{Система от свойства, предимство и бюджет за заделяния}
+\label{subsec:binding_design}
+
+Всеки \code{ui::node} съхранява свойствата си в \code{sparse\_property\_store} ---
+компактен сортиран вектор от записи \code{(prop\_id, setter\_specificity, prop\_value)},
+който при празен възел извършва \textbf{нула} заделяния в купчината. Рядко използваните
+данни (\code{x:Name}, \code{ResourceDictionary}, свързвания, сигнали, \code{native\_peer},
+състояние на \code{CollectionView}) са изнесени в лениво заделяната структура
+\code{node\_extras} (\code{std::unique\_ptr<node\_extras>}). Следствието е строг и
+автоматично проверяван бюджет: конструирането на нестилизиран бутон (\code{node::create(button)})
+извършва \textbf{най-много 1 заделяне в купчината} (за самия обект \code{node}), при
+\code{sizeof(node) <= 256} байта.
+
+Предимството между източниците на една и съща стойност се кодира като целочислена
+стойност \code{setter\_specificity} \figref{fig:precedence}, поддържаща и
+отложено прилагане (\code{DelayedSetters}) при реентрантни извиквания и стриктна защита
+на свойствата само за четене (\code{k\_flag\_read\_only}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=0.12cm,
+  lvl/.style={draw, rounded corners=2pt, align=center, inner sep=2pt,
+              minimum height=0.75cm, text width=1.66cm}]
+  \node[lvl, fill=gray!8]     (a) {подразбиращо се};
+  \node[lvl, fill=blue!6,   right=of a] (b) {неявен\\стил};
+  \node[lvl, fill=blue!10,  right=of b] (c) {явен\\стил};
+  \node[lvl, fill=blue!14,  right=of c] (d) {свързване /\\ресурс};
+  \node[lvl, fill=green!12, right=of d] (e) {ръчно\\присвояване};
+  \node[lvl, fill=orange!14,right=of e] (f) {тригер /\\състояние};
+  \node[lvl, fill=red!12,   right=of f] (g) {обработчик\\(override)};
+  \draw[-Latex, thick] ([yshift=-0.42cm]a.south west) -- ([yshift=-0.42cm]g.south east)
+     node[midway, below, font=\scriptsize] {растящо предимство (\code{setter\_specificity})};
+\end{tikzpicture}
+\caption{Нива на предимство в \code{sparse\_property\_store}. Разграничението
+„незададено“ срещу „зададено на стойността по подразбиране“ се пази изрично чрез
+наличие на запис.}
+\label{fig:precedence}
+\end{figure}
+
+\subsection{Декларативни дървета от стойности (\code{blueprint})}
+\label{subsec:api_design}
+
+За да бъде описанието на интерфейса независимо от монтажа върху операционната система,
+\code{natui\_ui} разделя \emph{стойностното описание} (\code{ui::blueprint}) от
+\emph{монтираното дърво} (\code{ui::node}). Една \code{blueprint} стойност е чиста
+структура с ключ (\code{with\_key}), списък свойства и дъщерни стойности --- без
+native указатели и без контекст на прозорец. При обновяване на състоянието
+реконсилерът съпоставя новото и текущото дърво по ключ в сложност $O(\text{промени})$,
+като запазва съществуващите \code{node\_handle} манипулатори и състоянието на native
+контролите. Този дизайн прави библиотеката готова и за декларативни сървърни маршрути
+(напр. \code{coroute}), които връщат UI дървета без да зависят от OS потоци.
+
+\subsection{Конвейер на AOT компилатора \code{natui-xamlc}}
+\label{subsec:xaml_design}
+
+Инструментът \code{natui-xamlc} (\code{tools/xamlc/}) преминава през три фази по време
+на изграждане:
+\begin{enumerate}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Ограничен XML разбор} чрез \code{pugixml} с твърд праг за дълбочина
+      \code{k\_max\_xml\_depth = 128}.
+\item \textbf{Разбор на разширения на маркирането} (\code{\{Binding\}},
+      \code{\{StaticResource\}}, \code{\{DynamicResource\}}, \code{\{AppThemeBinding\}},
+      \code{\{OnPlatform\}}) с твърд праг \code{k\_max\_markup\_depth = 32} и проверка за
+      балансирани \code{x:TypeArguments}.
+\item \textbf{Генериране на безопасен C++23 код} със строг бял списък за идентификатори
+      (\code{is\_valid\_cpp\_identifier}), валидиране на числа чрез \code{std::from\_chars}
+      и пълно екраниране на низовите литерали (\code{escape\_cpp\_string}).
+\end{enumerate}
+
+\subsection{Проектиране на сигурността по замисъл}
+\label{subsec:platform_design}
+
+Въз основа на одита на първоначалния прототип (\code{docs/SECURITY\_AUDIT.md})
+следните защити са вградени структурно в \code{natui}:
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Отстранителен агент \code{natui\_devflow} само в Debug:} принудително
+      изключен в \code{Release}/\code{MinSizeRel} с CMake \code{FATAL\_ERROR}, обвързан
+      само към \code{127.0.0.1}, с 256-битов CSPRNG токен за достъп и сравнение за
+      константно време, проверка на \code{Host}, отхвърляне на браузърна заглавка
+      \code{Origin} (HTTP~403), задължителен \code{Content-Type: application/json} за
+      \code{POST}, лимити за заглавки/тяло (8~KiB/64~KiB) и 2~s тайм-аут срещу Slowloris.
+\item \textbf{Гранични защити на операционната система (\code{natui\_os}):}
+      канонично ограничаване на файловите пътища в директорията на приложението,
+      допускане само на \code{http}/\code{https} в браузъра, строга UTF-8 валидация преди
+      предаване към Keychain/\code{NSString}/WinRT.
+\item \textbf{Проверени FFI граници:} \code{PushLocalFrame}/\code{PopLocalFrame} и
+      \code{ExceptionCheck()} на Android JNI; изчистване на виртуалния хост в WebView2
+      при външна навигация; ограничение до основния кадър и произхода в
+      \code{HybridWebView}.
+\item \textbf{Нула тестови огледала в продуктовите реализации:} нито един платформен
+      слой не поддържа скрити тестови вектори или специални разклонения за конкретни
+      тестови страници; всички тестове проверяват реалните OS контроли.
+\end{itemize}

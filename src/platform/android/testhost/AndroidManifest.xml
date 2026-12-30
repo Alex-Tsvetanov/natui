@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="dev.natui.testhost">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="natui Test Host">
+        <activity
+            android:name="dev.natui.testhost.NatuiParityActivity"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:hardwareAccelerated="true"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density" />
+    </application>
+    <instrumentation
+        android:name="dev.natui.testhost.NatuiInstrumentation"
+        android:targetPackage="dev.natui.testhost"
+        android:label="natui Native Widget Instrumentation" />
+</manifest>

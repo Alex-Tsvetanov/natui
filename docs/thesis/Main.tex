@@ -1,0 +1,244 @@
+% ============================================================================
+% Дипломна работа — ОКС „Магистър“, ФКСТ, ТУ–София
+% Тема: независимо от платформения инструментариум описание на графичен интерфейс —
+%       проектиране, експериментална верификация на еквивалентността и оценка на цената.
+%
+% NB: работата НЕ се формулира като „порт на съществуващ фреймуорк“. Съществуващата
+% реализация участва като ЕТАЛОНЕН ИЗМЕРВАТЕЛЕН ИНСТРУМЕНТ (оракул), а не като образец за
+% копиране — това е разликата между инженерен отчет и научен труд.
+%
+% Компилация:  latexmk -pdf Main.tex        (pdfLaTeX — НЕ XeLaTeX)
+% Правила:     REQUIREMENTS.md              (форматът е нормативен, не е вкус)
+% Форматиране: preamble.tex
+%
+% Този файл е СКЕЛЕТЪТ: структурата и редът на разделите. Съдържанието живее
+% в chapters/. Незапълнените места са маркирани с \TODO{...} и се намират с
+%     grep -rn 'TODO' chapters/ Main.tex
+% ============================================================================
+\documentclass[12pt]{article}
+
+\input{preamble}
+
+\begin{document}
+
+% ============================================================================
+% Заглавна страница (А.5)
+% ============================================================================
+\begin{titlepage}
+\begin{center}
+    {\fontsize{18}{21.6}\selectfont\bfseries ТЕХНИЧЕСКИ УНИВЕРСИТЕТ \textendash{} СОФИЯ\par}
+    \vspace{0.5cm}
+    % NB: източникът на изискванията пише „ТЕХНОЛИГИИ“ — печатна грешка.
+    % Тук съзнателно стои правилното „ТЕХНОЛОГИИ“ (REQUIREMENTS.md, отворен въпрос 3).
+    {\fontsize{16}{19.2}\selectfont\bfseries ФАКУЛТЕТ „КОМПЮТЪРНИ СИСТЕМИ И ТЕХНОЛОГИИ“\par}
+
+    \vspace{0.3cm}
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.30\linewidth]{images/tu-logo.png}
+    \end{figure}
+    \vspace{0.2cm}
+
+    {\fontsize{20}{23}\selectfont\bfseries МНОГОПЛАТФОРМЕН ГРАФИЧЕН ИНТЕРФЕЙС: ПРОЕКТИРАНЕ И ЕКСПЕРИМЕНТАЛНА ОЦЕНКА НА НЕЗАВИСИМОСТТА ОТ ПЛАТФОРМЕНИЯ ИНСТРУМЕНТАРИУМ\par}
+
+    \vspace{0.6cm}
+
+    {\fontsize{14}{16.8}\selectfont\bfseries ДИПЛОМНА РАБОТА\par}
+    \vspace{0.3cm}
+    {\fontsize{14}{16.8}\selectfont\bfseries за придобиване на ОКС „Магистър“\par}
+
+    \vfill
+
+    \begin{flushleft}
+    {\fontsize{14}{16.8}\selectfont\bfseries Изготвил:\par}
+    Алекс Цветанов, фак. № 121326006\par
+    Специалност: Компютърно и софтуерно инженерство\par
+
+    \vspace{0.7cm}
+
+    {\fontsize{14}{16.8}\selectfont\bfseries Научен ръководител:\par}
+    \TODO{звание, име на ръководителя}\par
+    \end{flushleft}
+
+    \vfill
+
+    {\fontsize{12}{14.4}\selectfont София, 2027\par}
+\end{center}
+\end{titlepage}
+
+% ============================================================================
+% Подвързани документи (А.1, Б.5)
+% Утвърденото дипломно задание и Декларацията за авторство се подвързват ВЪТРЕ
+% в работата. Сканирай подписаните оригинали в scans/ и разкоментирай.
+% ============================================================================
+% \includepdf[pages=-]{scans/zadanie.pdf}       % утвърдено дипломно задание
+% \includepdf[pages=-]{scans/deklaraciya.pdf}   % декларация за авторство
+\newpage
+\thispagestyle{empty}
+\vspace*{\fill}
+\begin{center}
+\TODO{Тук се подвързва УТВЪРДЕНОТО ДИПЛОМНО ЗАДАНИЕ (подписано, с печат)}\\[2cm]
+\TODO{Тук се подвързва ДЕКЛАРАЦИЯТА ЗА АВТОРСТВО}
+\end{center}
+\vspace*{\fill}
+
+% ============================================================================
+% Съдържание (А.3, А.6)
+% ============================================================================
+\newpage
+\pagestyle{empty}
+\pagenumbering{roman}
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{section}{РЕЗЮМЕ}
+\section*{РЕЗЮМЕ}
+{\setstretch{1.25}
+Настоящата дипломна работа проектира, реализира и експериментално оценява \code{natui} ---
+независима C++23/26 библиотека за многоплатформен графичен потребителски интерфейс с
+единна схема (\code{schema\_defs.hpp}), декларативни дървета от стойности
+(\code{blueprint}) и AOT компилация на XAML (\code{natui-xamlc}). Чистото преносимо ядро
+(без платформени \code{\#ifdef} директиви) е свързано с пет реализации: Apple UIKit
+(iOS и Mac Catalyst), Android (JNI/NDK), Windows (WinUI~3 / Direct2D / C++/WinRT),
+Linux (GTK4) и Headless.
+
+Като еталонен оракул служи \mbox{.NET MAUI 10.0.130} (с контролна проверка спрямо
+\mbox{11.0.20}). Върху \boardPages{} канонични XAML страници в две теми на четири
+платформи (\boardPairsFmt{} двойки изображения) \code{natui} постига среден SSIM
+\textbf{\boardMeanTotal{}} (мин. \textbf{\boardMinTotal{}}),
+\textbf{\boardExactTotalFmt{}/\boardPairsFmt{}} (\textbf{\boardExactPct{}\,\%}) оценки
+\textbf{1{,}000} и \textbf{\lOneZeroTotal{}/\boardPairsFmt{}}
+(\textbf{\lOneZeroPct{}\,\%}) попикселно идентични кадри (L1\,=\,0), при нула двойки под
+0{,}990. Всички \boardLtOneTotal{} остатъчни разлики са сведени до асиметрия на
+\code{Svg.Skia}, 1-пикселно закръгляване в WinUI Composition или потвърдени дефекти в
+еталона .NET MAUI.
+
+\vspace{0.3cm}
+\noindent\textbf{ABSTRACT}\par
+\vspace{0.2cm}
+This thesis designs, implements, and evaluates \code{natui}, an independent C++23/26
+cross-platform native UI framework built around a single-source schema
+(\code{schema\_defs.hpp}), decoupled value-semantic UI trees (\code{blueprint}), and
+build-time AOT XAML compilation (\code{natui-xamlc}). The pure core contains zero backend
+\code{\#ifdef} branches and targets five backends: Apple UIKit (iOS and Mac Catalyst),
+Android (JNI/NDK), Windows (WinUI~3 / Direct2D / C++/WinRT), Linux (GTK4), and Headless.
+
+Using .NET MAUI 10.0.130 as a reference oracle (verified against 11.0.20 on upstream
+defects), we evaluate \boardPages{} canonical XAML pages across light and dark themes on
+four platforms (\boardPairsFmt{} pairs) with deterministic animation freezing. \code{natui}
+achieves mean SSIM \textbf{\boardMeanTotal{}} (min \textbf{\boardMinTotal{}}),
+\textbf{\boardExactTotalFmt{}/\boardPairsFmt{}} (\textbf{\boardExactPct{}\,\%}) exact
+\textbf{1.000} scores, and \textbf{\lOneZeroTotal{}/\boardPairsFmt{}}
+(\textbf{\lOneZeroPct{}\,\%}) pixel-identical frames (L1\,=\,0), with zero pairs below
+0.990. All \boardLtOneTotal{} sub-1.000 pairs stem from \code{Svg.Skia} asymmetry,
+single-pixel WinUI Composition rounding, or confirmed upstream .NET MAUI and OS defects.\par}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{section}{СПИСЪК НА ИЗПОЛЗВАНИТЕ СЪКРАЩЕНИЯ}
+\section*{СПИСЪК НА ИЗПОЛЗВАНИТЕ СЪКРАЩЕНИЯ}
+\begin{tabular}{@{}L{2.4cm}L{11.8cm}@{}}
+\textbf{AOT}    & Ahead-of-Time --- компилация предварително по време на изграждане \\
+\textbf{API}    & Application Programming Interface --- програмен интерфейс \\
+\textbf{ASan}   & AddressSanitizer --- инструмент за откриване на грешки при достъп до памет \\
+\textbf{CSPRNG} & Cryptographically Secure Pseudo-Random Number Generator --- криптографски сигурен генератор на псевдослучайни числа \\
+\textbf{CSS}    & Cascading Style Sheets --- каскадни стилови таблици \\
+\textbf{DPI}    & Dots Per Inch --- плътност на точките (пикселите) на дисплея \\
+\textbf{FFI}    & Foreign Function Interface --- интерфейс за извикване на външен код \\
+\textbf{GTK}    & GIMP Toolkit --- графичен инструментариум за Linux (версия 4) \\
+\textbf{GUI}    & Graphical User Interface --- графичен потребителски интерфейс \\
+\textbf{IPC}    & Inter-Process Communication --- междупроцесна комуникация \\
+\textbf{JNI}    & Java Native Interface --- програмен интерфейс за връзка между C++ и Java на Android \\
+\textbf{MAE}    & Mean Absolute Error --- средна абсолютна грешка \\
+\textbf{MAUI}   & Multi-platform App UI --- многоплатформената графична рамка на Microsoft (.NET) \\
+\textbf{NDK}    & Native Development Kit --- инструментариум за разработка на native код за Android \\
+\textbf{RAII}   & Resource Acquisition Is Initialization --- придобиването на ресурс е инициализация \\
+\textbf{SSIM}   & Structural Similarity Index Measure --- мярка за структурно сходство \\
+\textbf{SVG}    & Scalable Vector Graphics --- мащабируема векторна графика \\
+\textbf{TSan}   & ThreadSanitizer --- инструмент за откриване на състезания между нишки \\
+\textbf{UBSan}  & UndefinedBehaviorSanitizer --- инструмент за откриване на недефинирано поведение \\
+\textbf{UI}     & User Interface --- потребителски интерфейс \\
+\textbf{UTF-8}  & Unicode Transformation Format (8-bit) --- 8-битово представяне на Unicode \\
+\textbf{WinRT}  & Windows Runtime --- среда за изпълнение на Windows компоненти \\
+\textbf{XAML}   & Extensible Application Markup Language --- декларативен език за описване на интерфейс \\
+\textbf{XML}    & Extensible Markup Language --- разширяем език за маркиране \\
+\end{tabular}
+\newpage
+
+\pagestyle{fancy}
+\pagenumbering{arabic}
+
+% ============================================================================
+% УВОД — без номер
+% ============================================================================
+\input{chapters/00_introduction.tex}
+\newpage
+
+% ============================================================================
+% I. Анализ на предметната област и литературен преглед
+%    (задължителен за ОКС „Магистър“ — А.3)
+% ============================================================================
+\input{chapters/01_literature_review.tex}
+\newpage
+
+% ============================================================================
+% II. Анализ на възможните решения и обосновка на избора
+%     (задължителен за ОКС „Магистър“ — А.3)
+% ============================================================================
+\input{chapters/02_alternatives.tex}
+\newpage
+
+% ============================================================================
+% III. Проектиране на системата
+% ============================================================================
+\input{chapters/03_design.tex}
+\newpage
+
+% ============================================================================
+% IV. Програмна реализация
+% ============================================================================
+\input{chapters/04_implementation.tex}
+\newpage
+
+% ============================================================================
+% V. Методика за експериментална проверка на еквивалентността
+%    (методът е самостоятелен принос — затова е отделен раздел, а не параграф
+%    в раздела с резултатите)
+% ============================================================================
+\input{chapters/05_method.tex}
+\newpage
+
+% ============================================================================
+% VI. Експериментални резултати и анализ
+% ============================================================================
+\input{chapters/06_results.tex}
+\newpage
+
+% ============================================================================
+% ЗАКЛЮЧЕНИЕ — без номер
+% ============================================================================
+\input{chapters/07_conclusion.tex}
+\newpage
+
+% ============================================================================
+% Списък на използваните литературни източници
+% ============================================================================
+\phantomsection
+\addcontentsline{toc}{section}{ЛИТЕРАТУРА}
+% \nocite{*} МАХНАТ (2026-08-04): в текста вече има реални \cite{}, така че списъкът
+% отразява действително цитираното. Източниците от документацията, които още не са
+% цитирани поименно в изложението, се цитират при попълване на §1.2.
+\nocite{maui_docs,maui_repo,maui_handlers,iso_cpp23,cppreference,flutter_docs,qt_docs,
+        avalonia_docs,reactnative_docs,uikit_docs,android_views,winui_docs,gtk4_docs}
+\bibliographystyle{ieeetr}
+\bibliography{references}
+\newpage
+
+% ============================================================================
+% Приложения
+% ============================================================================
+\input{chapters/08_appendix.tex}
+
+\end{document}

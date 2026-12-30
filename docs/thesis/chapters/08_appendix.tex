@@ -1,0 +1,82 @@
+% Приложения. Не влизат в препоръчителния обем на изложението (50–60 стр.).
+\phantomsection
+\addcontentsline{toc}{section}{ПРИЛОЖЕНИЯ}
+\section*{ПРИЛОЖЕНИЯ}
+\label{sec:appendix}
+
+\phantomsection
+\subsection*{Приложение А. Ключови откъси от изходния код на \code{natui}}
+\addcontentsline{toc}{subsection}{Приложение А. Ключови откъси от изходния код на natui}
+Всеки листинг по-долу се чете директно от реалния файл в хранилището при компилация
+чрез \code{\textbackslash lstinputlisting}, за да е проверимо пълното му съответствие с
+изходния текст.
+
+\lstinputlisting[caption={Генериране на \code{control\_kind}, \code{prop\_id} и \code{event\_id} от единната схема (\code{schema.hpp})},
+  label={lst:app_schema}, firstline=14, lastline=37,
+  basicstyle=\scriptsize\ttfamily]{../../include/natui/core/schema.hpp}
+
+\lstinputlisting[caption={Безопасен 64-битов \code{node\_handle} (\code{handle\_table.hpp})},
+  label={lst:app_handle}, firstline=9, lastline=40,
+  basicstyle=\scriptsize\ttfamily]{../../include/natui/core/handle_table.hpp}
+
+\lstinputlisting[caption={Платформен интерфейс \code{native\_peer} (\code{native\_peer.hpp})},
+  label={lst:app_peer}, firstline=16, lastline=43,
+  basicstyle=\scriptsize\ttfamily]{../../include/natui/ui/native_peer.hpp}
+
+\lstinputlisting[caption={Създаване на \code{UIButton} в Apple UIKit слоя (\code{uikit\_backend.mm})},
+  label={lst:app_uikit_btn}, firstline=4995, lastline=5027, gobble=20,
+  basicstyle=\scriptsize\ttfamily]{../../src/platform/apple_uikit/uikit_backend.mm}
+
+\phantomsection
+\subsection*{Приложение Б. Обхват на единната схема и публичния интерфейс}
+\addcontentsline{toc}{subsection}{Приложение Б. Обхват на единната схема и публичния интерфейс}
+\tabref{tab:api-schema} обобщава всички \natuiControls{} контроли от единната схема
+\code{include/natui/ui/schema\_defs.hpp}, генерирани автоматично от
+\code{tools/gen\_tex.py}. Схемата съдържа още \natuiProperties{} свойства и
+\natuiEvents{} събития, а целият публичен интерфейс обхваща \natuiPublicHeaders{}
+заглавни файла в \code{include/natui/}.
+
+\input{generated/api_table}
+
+\phantomsection
+\subsection*{Приложение В. Разпределение на оценките и остатъчни разлики}
+\addcontentsline{toc}{subsection}{Приложение В. Разпределение на оценките и остатъчни разлики}
+\tabref{tab:heat} показва разпределението на всички \boardPairsFmt{} оценки по
+интервали на структурно сходство. Нито една двойка не пада под 0{,}990.
+
+\input{generated/heatmap}
+
+\subsubsection*{Представителни съпоставки за шестте групи остатъчни разлики}
+
+За всяка отделна група от \tabref{tab:worst} по-долу е показана една представителна
+съпоставка в темата с по-нисък SSIM. Всички изображения са символни връзки към
+действително оценените файлове в \code{build/parity/}.
+
+\input{generated/worst_figures}
+
+\phantomsection
+\subsection*{Приложение Г. Допълнителни екранни форми}
+\addcontentsline{toc}{subsection}{Приложение Г. Допълнителни екранни форми}
+Допълнителни съпоставки, които не са включени в Раздел~\ref{sec:results}, зареждани чрез
+символни връзки от \code{build/parity/}.
+
+\evidencepair{maccatalyst}{alignment}{light}{Подравняване, Mac Catalyst, светла тема
+(SSIM 1{,}000000).}
+
+\evidencepair{maccatalyst}{clip}{dark}{Отсичане на съдържанието (\code{clip}), Mac
+Catalyst, тъмна тема (SSIM 1{,}000000).}
+
+\evidencepair{ios}{border_playground}{light}{Рамки и радиуси, iOS Simulator, светла тема
+(SSIM 1{,}000000).}
+
+\evidencepair{ios}{grid}{light}{Решетка (\code{Grid}), iOS Simulator, светла тема
+(SSIM 1{,}000000).}
+
+\evidencepair{ios}{entry}{dark}{Поле за въвеждане (\code{Entry}), iOS Simulator, тъмна
+тема (SSIM 1{,}000000).}
+
+\evidencepair{ios}{activity_indicator}{dark}{Детерминистично замразен анимиран
+индикатор, iOS Simulator, тъмна тема (SSIM 1{,}000000).}
+
+\evidencepair{android}{alerts}{light}{Съобщения и контроли, Android, светла тема
+(SSIM 1{,}000000).}

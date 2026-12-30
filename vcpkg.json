@@ -1,0 +1,26 @@
+{
+  "name": "natui",
+  "version-string": "0.1.0",
+  "description": "Zero-overhead native cross-platform C++ UI framework",
+  "license": "GPL-3.0-only",
+  "features": {
+    "tests": {
+      "description": "GoogleTest unit and native handler test suite",
+      "dependencies": [
+        "gtest"
+      ]
+    },
+    "benchmarks": {
+      "description": "Google Benchmark microbenchmarks",
+      "dependencies": [
+        "benchmark"
+      ]
+    },
+    "xamlc": {
+      "description": "AOT XAML-to-C++ compiler (host build tool only)",
+      "dependencies": [
+        "pugixml"
+      ]
+    }
+  }
+}

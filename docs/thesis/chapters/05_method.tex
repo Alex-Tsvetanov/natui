@@ -1,0 +1,217 @@
+% V. Методика за експериментална проверка на еквивалентността.
+\section{Методика за експериментална проверка на еквивалентността}
+\label{sec:method}
+
+Разделът превръща твърдението за независимост от платформения инструментариум в
+измерима величина --- от постановката на експеримента и детерминистичното заснемане на
+анимирани контроли до мерките срещу недостоверно измерване. По вид подходът принадлежи
+към визуалното тестване на графичен интерфейс~\cite{garousi2017vgt}, но с различна цел:
+там се сравняват две състояния на една система във времето (регресия), тук --- две
+независими реализации на едно и също XAML описание върху една и съща платформа.
+
+\subsection{Постановка на експеримента}
+\label{subsec:exp_setup}
+
+\textbf{Измерваната величина} е степента на съвпадение между изображението на
+еталонната реализация (\mbox{.NET MAUI 10.0.130}) и изображението на \code{natui}, при
+идентично XAML описание, устройство, тема и фиксирана фаза на анимациите.
+
+\textbf{Хипотезата}: за интерфейс, описан изцяло в споделените XAML файлове,
+визуалното съвпадение може да се доведе до 1{,}000000, освен за изброими и проверими
+причини --- асиметрия на външен растерен двигател, еднопикселно закръгляване в OS
+композитора или потвърден дефект в самия еталон, верифициран и спрямо следваща версия
+(\mbox{.NET MAUI 11.0.20}).
+
+\subsubsection{Едно описание, две независими реализации}
+
+Валидността на сравнението почива на \term{един и същ файл}: едни и същи XAML файлове
+(общо \boardPages{} страници от \code{build/parity/maui\_ref\_app/pages/}) захранват
+еталонното приложение \code{MauiReference} и се компилират предварително (AOT) чрез
+\code{natui-xamlc} в \code{natui\_parity\_runner}. Всяка страница се измерва в две теми
+(светла и тъмна) на четири платформи --- Mac Catalyst, iOS Simulator, Android и Windows
+--- общо \textbf{\boardPairsFmt{} двойки изображения}.
+
+\subsubsection{Обхват и петата платформа (Linux GTK4)}
+
+Петата платформа (\code{linux\_gtk4}) няма съответстващ еталон в \mbox{.NET MAUI}, тъй
+като Microsoft не поддържа Linux реализация. Затова тя участва чрез реални модулни
+тестове върху GTK4 джаджи (\code{tests/platform/gtk4\_tests.cpp} под \code{xvfb-run}),
+а не в количествените таблици за визуално съвпадение --- оценка без оракул би била
+по-лоша от липса на оценка.
+
+\subsection{Автоматизирано заснемане}
+\label{subsec:capture}
+
+Конвейерът \figref{fig:capture_pipeline} стартира поотделно всяка двойка
+„страница\,--\,тема“ в изолиран процес на \code{natui\_parity\_runner} и я сравнява с
+предварително заснетия еталонен кадър от \code{build/parity/maui\_ref/<platform>/}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=0.55cm,
+  s/.style={draw, rounded corners=2pt, align=center, inner sep=4pt,
+            text width=2.4cm, minimum height=0.8cm, fill=blue!5},
+  d/.style={s, fill=green!10},
+  q/.style={s, fill=orange!12},
+  v/.style={s, fill=red!8},
+  ar/.style={-Latex, thick}]
+
+  \node[d] (xaml) {общи XAML\\(\boardPages{} страници)};
+  \node[s, minimum height=1.15cm, below left=0.65cm and 0.9cm of xaml] (appA) {еталон:\\\code{MauiReference}};
+  \node[s, minimum height=1.15cm, below right=0.65cm and 0.9cm of xaml] (appB) {AOT \code{natui-xamlc}\\$\rightarrow$ \code{natui}};
+  \draw[ar] (xaml) -- (appA); \draw[ar] (xaml) -- (appB);
+
+  \node[s, anchor=north] (launch) at ([yshift=-0.95cm]appA.center |- appB.south) {изолирано стартиране\\+ замразяване на анимации};
+  \node[s, right=0.9cm of launch] (srgb) {Display P3 $\rightarrow$\\sRGB + изрязване};
+  \node[q, right=0.9cm of srgb] (score) {SSIM (Y) + Разл.\,\%\\+ MAE + L1\,=\,0};
+  \node[v, below=0.75cm of score] (rep) {JSON/MD доклад\\+ одит на 10/11};
+
+  \draw[ar] (appA.south) -- (launch.north);
+  \draw[ar] (appB.south) -- ++(0,-0.45cm) -| ([xshift=0.35cm]launch.north);
+  \draw[ar] (launch) -- (srgb);
+  \draw[ar] (srgb) -- (score);
+  \draw[ar] (score) -- (rep);
+\end{tikzpicture}
+\caption{Конвейер за автоматизирано заснемане и оценяване на \code{natui} спрямо
+\mbox{.NET MAUI 10.0.130}. Всяка двойка „страница\,--\,тема“ се заснема в собствен
+процес при фиксиран размер на прозореца и детерминистична фаза на анимациите.}
+\label{fig:capture_pipeline}
+\end{figure}
+
+Точните параметри на прозореца, мащаба и областта за сравнение по платформи са
+закрепени в \code{build/parity/PARITY\_CAPTURES.md} \tabref{tab:capture_settings}.
+
+\begin{table}[H]
+\caption{Закрепени параметри на заснемане и изрязване по платформа}
+\label{tab:capture_settings}
+\centering\small
+\begin{tabular}{@{}L{2.6cm}L{3.2cm}L{2.8cm}L{4.8cm}@{}}
+\hline
+\textbf{Платформа} & \textbf{Разделителна способност} & \textbf{Мащаб / отстъпи} & \textbf{Изрязване при оценяване} \\
+\hline
+Mac Catalyst  & 1024$\times$768 pt (2048$\times$1536 px) & 2$\times$, top 31{,}5, ui-scale 0{,}77 & \code{crop 0/0}, \code{--crop-common} \\
+iOS Simulator & 402$\times$874 pt (1206$\times$2622 px) & 3$\times$, top 62, bottom 34 & \code{crop-top 186 px}, bottom 0 \\
+Android       & емулатор \code{maui-test} (1080$\times$2340 px) & споделени ресурси & \code{crop-top 136 px}, \code{crop-bottom 72 px} \\
+Windows       & 1024$\times$799 px & 1$\times$ & \code{crop 0/0}, \code{--crop-common} \\
+\hline
+\end{tabular}
+\end{table}
+
+Горното изрязване на iOS (186~px) и Android (136~px) премахва системната лента с час
+и батерия, а долното изрязване на Android (72~px) --- навигационната лента; съдържанието
+на приложението остава напълно непокътнато в оценяваната област. На Mac Catalyst и
+Windows двете приложения се заснемат без заглавна лента, с еднакъв клиентски размер.
+
+\subsection{Правила за оценяване}
+\label{subsec:rulings}
+
+За да не може неудобно разминаване да бъде обяснено \emph{post factum}, всяко
+несъответствие минава през тристепенна проверка:
+\begin{enumerate}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Проверка спрямо XAML описанието.} Ако \code{natui} нарушава XAML
+      семантиката или договорения изглед на контролата, проблемът е дефект на
+      библиотеката и се отстранява в библиотеката (никога в тестовата страница).
+\item \textbf{Проверка на заснемането.} Ако разликата произлиза от цветен профил,
+      размер на прозореца, зареждане на ресурс или произволна фаза на анимация,
+      поправя се методологията на заснемане и от двете страни.
+\item \textbf{Проверка спрямо \mbox{.NET MAUI 11.0.20}.} Когато \code{natui}
+      съответства на XAML описанието, а еталонът \mbox{10.0.130} изглежда погрешно,
+      същата страница се изпълнява и под \mbox{.NET MAUI 11.0.20}. Потвърден дефект в
+      самия еталон или в системния инструментариум се документира и \emph{не} се
+      подражава с изкуствени кръпки в \code{natui}.
+\end{enumerate}
+
+\subsection{Количествено оценяване}
+\label{subsec:scoring}
+
+Оценяването се извършва от детерминистичния скрипт
+\code{tools/parity/score\_parity.py} в четири стъпки:
+\begin{enumerate}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Уеднаквяване на цветовия профил.} Всеки PNG кадър с вграден ICC профил
+      (например Display~P3 на Apple) се преобразува към стандартно sRGB чрез
+      \code{ImageCms}.
+\item \textbf{Структурно сходство (SSIM).} Върху яркостния канал ($Y = 0{,}299R +
+      0{,}587G + 0{,}114B$), двукратно намален чрез осредняване на 2$\times$2 блокове,
+      се изчислява плъзгащ 11$\times$11 прозоречен SSIM~\cite{wang2004ssim}:
+      \begin{equation}
+      \mathrm{SSIM}(x,y)=\frac{(2\mu_x\mu_y+C_1)\,(2\sigma_{xy}+C_2)}
+                              {(\mu_x^{2}+\mu_y^{2}+C_1)\,(\sigma_x^{2}+\sigma_y^{2}+C_2)},
+      \label{eq:ssim}
+      \end{equation}
+      където $C_1=(0{,}01\cdot 255)^2$, $C_2=(0{,}03\cdot 255)^2$.
+\item \textbf{Дял различаващи се пиксели и MAE.} Изчисляват се делът пиксели с
+      максимална канална разлика над праг $\tau = 12$ и средната абсолютна грешка
+      (MAE):
+      \begin{equation}
+      D=\frac{1}{N}\sum_{i=1}^{N}
+        \Big[\max_{c\in\{R,G,B\}}\big|a_i^{c}-b_i^{c}\big| > \tau\Big].
+      \label{eq:diff}
+      \end{equation}
+\item \textbf{Точно попикселно равенство (L1\,=\,0).} Допълнително \code{gen\_tex.py}
+      проверява дали двата изрязани sRGB кадъра са 100\,\% идентични във всеки пиксел и
+      канал (най-строгият възможен критерий).
+\end{enumerate}
+
+Поради високото постигнато ниво праговете на таблото за проследяване са с фина
+разделителна способност: \textbf{1{,}000}, $\geq$0{,}99999, $\geq$0{,}9999,
+$\geq$0{,}999 и $\geq$0{,}995 (при праг 0{,}98 всички \boardPairsFmt{} двойки попадат
+в най-горния клас и губят информативност).
+
+\subsubsection{Детерминистично заснемане на анимирани контроли}
+\label{subsec:motion_scoring}
+
+В корпуса присъстват \boardAnimatedPages{} страници с непрекъснато анимирани индикатори
+(\code{ActivityIndicator} и \code{RefreshView}), както и общо 15 страници с динамични
+компоненти (\code{CarouselView}, \code{WebView}, анимиран GIF). При наивно заснемане
+непрекъснатият въртящ се индикатор произвежда произволна разлика между две пускания
+дори на самия еталон. За да се измери действителната геометрия, цвят и форма на
+индикаторите, в заснемащия режим е приложено \term{детерминистично замразяване}
+едновременно и за двете страни:
+
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{UIKit (iOS и Mac Catalyst):} помощната функция
+      \code{freeze\_activity\_indicators()} в \code{uikit\_backend.mm} спира
+      анимацията на слоевете на \code{UIActivityIndicatorView} във фиксирана начална
+      фаза.
+\item \textbf{Android:} методът \code{freezeIndeterminateDrawable()} в
+      \code{NatuiBridge.java} замразява \code{AnimatedVectorDrawable} и извлича
+      статичния нулев кадър от \code{AnimationScaleListDrawable}.
+\item \textbf{WinUI~3 (Windows):} Lottie компонентата \code{AnimatedVisualPlayer} на
+      \code{ProgressRing} се поставя на пауза с \code{Pause()} и се фиксира на
+      \code{SetProgress(0.25)}.
+\end{itemize}
+
+Така всички анимирани контроли стават напълно възпроизводими между стартиранията и
+могат да бъдат оценени по същите строги критерии като статичните страници.
+
+\subsection{Достоверност на измерването}
+\label{subsec:integrity}
+
+Срещу „правдоподобната неистина“ от заснемащи грешки се прилагат следните механични
+защити:
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Строго съответствие на размерите и профилите:} кадър с различен ICC
+      профил се нормализира към sRGB; различна височина на заглавната лента не се
+      скрива чрез преоразмеряване (при \code{--crop-common} се сравнява общата
+      област 1:1 по пиксел).
+\item \textbf{Проверка за теми:} светлите и тъмните кадри на всяка страница се
+      съхраняват и оценяват независимо, за да не може неприложена тема да остане скрита.
+\item \textbf{Пълна проследимост на данните:} всички таблици, макроси и фигури в
+      Раздел~\ref{sec:results} и Приложенията се генерират автоматично от
+      \code{tools/gen\_tex.py} директно от JSON докладите и PNG файловете; флагом
+      \code{--check} се проверява липсата на остарели стойности или счупени символни
+      връзки.
+\end{itemize}
+
+\subsection{Предварително регистрирани хипотези за цената}
+\label{subsec:preregistration}
+
+Хипотезите за цената на реализацията (размер на артефакта, потребена памет и време за
+реакция) са формулирани предварително при изисквания за симетрично сравнение: Release
+срещу Release, отрязано състояние срещу отрязано, единица MiB ($2^{20}$~B) и явно
+отчитане на неизмерените величини вместо догадки. В настоящата версия на работата
+са измерени размерът на Release артефакта на Mac Catalyst (вкл. AOT XAML за
+\boardPages{} страници), размерът на \code{natui-xamlc}, бюджетът за заделяния и
+микробенчмаркът за създаване и разположение на контроли; измерванията на време за
+студено стартиране (TTFF) и върхова памет (RSS) за \code{natui} се отчитат честно
+като неизмерени \tabref{tab:hypotheses}.

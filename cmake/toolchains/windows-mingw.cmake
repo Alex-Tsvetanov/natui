@@ -1,0 +1,35 @@
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+
+set(NATUI_MINGW_PREFIX "x86_64-w64-mingw32" CACHE STRING "mingw-w64 target triple prefix")
+
+find_program(NATUI_MINGW_C_COMPILER   "${NATUI_MINGW_PREFIX}-gcc")
+find_program(NATUI_MINGW_CXX_COMPILER "${NATUI_MINGW_PREFIX}-g++")
+find_program(NATUI_MINGW_RC_COMPILER  "${NATUI_MINGW_PREFIX}-windres")
+
+if(NOT NATUI_MINGW_CXX_COMPILER)
+  message(FATAL_ERROR "mingw-w64 not found (${NATUI_MINGW_PREFIX}-g++).")
+endif()
+
+set(CMAKE_C_COMPILER   "${NATUI_MINGW_C_COMPILER}")
+set(CMAKE_CXX_COMPILER "${NATUI_MINGW_CXX_COMPILER}")
+if(NATUI_MINGW_RC_COMPILER)
+  set(CMAKE_RC_COMPILER "${NATUI_MINGW_RC_COMPILER}")
+endif()
+
+get_filename_component(_natui_mingw_bin "${NATUI_MINGW_CXX_COMPILER}" DIRECTORY)
+get_filename_component(_natui_mingw_root "${_natui_mingw_bin}" DIRECTORY)
+set(CMAKE_FIND_ROOT_PATH "${_natui_mingw_root}/${NATUI_MINGW_PREFIX}" "${_natui_mingw_root}")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM BEFORE)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-static")
+
+add_compile_definitions(
+  WIN32_LEAN_AND_MEAN
+  NOMINMAX
+  UNICODE
+  _UNICODE
+)

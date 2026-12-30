@@ -1,0 +1,289 @@
+\section{Експериментални резултати и анализ}
+\label{sec:results}
+
+Разделът представя резултатите от проверката на \code{natui} спрямо еталона
+\mbox{.NET MAUI 10.0.130}: обобщеното съвпадение, напълно попикселно идентичните
+кадри, всички остатъчни разлики под 1{,}000, систематизацията на нарушенията на
+независимостта и измерената цена на реализацията.
+
+\subsection{Степен на съвпадение}
+\label{subsec:agreement}
+
+Обобщените резултати по платформи са показани в \tabref{tab:parity}. Върху
+\boardPages{} канонични XAML страници в две теми на четири платформи --- общо
+\textbf{\boardPairsFmt{} двойки изображения} --- \code{natui} постига средно
+структурно сходство \textbf{\boardMeanTotal{}} и минимално
+\textbf{\boardMinTotal{}}. Точна оценка \textbf{1{,}000} достигат
+\textbf{\boardExactTotalFmt{}} от \boardPairsFmt{} двойки
+(\textbf{\boardExactPct{}\,\%}); \textbf{\boardGeFiveNinesTotal{}} са
+$\geq$0{,}99999, \textbf{\boardGeFourNinesTotal{}} са $\geq$0{,}9999,
+\textbf{\boardGeThreeNinesTotal{}} са $\geq$0{,}999,
+\textbf{\boardGeNineNineFiveTotal{}} са $\geq$0{,}995, а броят на двойките под 0{,}990
+е \textbf{\boardLtNinetyNineTotal{}}.
+
+\input{generated/board_tables}
+
+В сравнение с първоначалния прототип (172 страници, където оценката „съвпада“ бе
+дефинирана при праг 0{,}98 и отделни двойки слизаха до 0{,}778), препроектираният
+\code{natui} разширява корпуса до \boardPages{} страници (включително пълно покритие
+на Windows WinUI~3) и повдига \emph{най-слабата} двойка в целия проект над 0{,}9917.
+
+\subsubsection{Попикселно (L1\,=\,0) и побайтово съвпадащи кадри}
+\label{subsec:integrity_finding}
+
+Над половината от всички сравнени кадри --- \textbf{\lOneZeroTotal{}} от
+\boardPairsFmt{} (\textbf{\lOneZeroPct{}\,\%}) --- са \emph{попикселно идентични} с
+еталона във всеки пиксел и цветен канал върху изрязаната sRGB област \tabref{tab:byteid}.
+
+\input{generated/byteid_table}
+
+Разликата между колоните „Общо L1\,=\,0“ и „Побайтово“ е показателна и очаквана:
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item На \textbf{Mac Catalyst} всички \lOneZeromaccatalyst{} попикселно идентични
+      кадъра са и \emph{побайтово} идентични PNG файлове (\byteIdmaccatalyst{}), защото
+      двете приложения използват еднакъв механизъм за заснемане без външна системна
+      лента.
+\item На \textbf{iOS Simulator} \lOneZeroios{} кадъра са с L1\,=\,0, а \byteIdios{} ---
+      побайтово идентични (разликата от 1 кадър се дължи на системната лента над
+      отрязването от 186~px или метаданните на PNG файла).
+\item На \textbf{Android} (\lOneZeroandroid{} кадъра с L1\,=\,0) и \textbf{Windows}
+      (\lOneZerowindows{} кадъра с L1\,=\,0) побайтовото съвпадение е 0 по технически
+      причини, независими от съдържанието: на Android системният часовник и индикатори
+      в горната лента извън отрязването от 136~px се менят между пусканията, а на
+      Windows двете реализации ползват различни PNG кодери и метаданни.
+\end{itemize}
+
+Така проверката L1\,=\,0 доказва пълно визуално равенство отвъд прага на SSIM, без да
+се влияе от системния часовник или компресионните настройки на PNG кодера.
+
+\subsection{Представителни съпоставки}
+\label{subsec:visual}
+
+Фигурите по-долу поставят еталона (.NET MAUI) и \code{natui} една до друга чрез
+символни връзки към действително оценените файлове в \code{build/parity/}.
+
+\evidencepair{maccatalyst}{absolute_layout}{light}{Абсолютно разположение, Mac Catalyst,
+светла тема (SSIM 1{,}000000) --- проверява позиционирането на всеки елемент без
+разместване.}
+
+\evidencepair{maccatalyst}{box_view}{dark}{Правоъгълници с цвят, градиент и закръгление,
+Mac Catalyst, тъмна тема (SSIM 1{,}000000).}
+
+\evidencepair{maccatalyst}{label}{light}{Текстова контрола, Mac Catalyst, светла тема
+(SSIM 1{,}000000) --- проверява шрифт, междузнаково разстояние и водеща линия.}
+
+\evidencepair{maccatalyst}{basic_grouping}{light}{Списък с групиране, Mac Catalyst,
+светла тема (SSIM 1{,}000000) --- заглавия на групи, вътрешни отстъпи и превъртане.}
+
+\evidencepair{maccatalyst}{activity_indicator}{light}{Детерминистично замразен
+анимиран индикатор (\code{activity\_indicator}), Mac Catalyst, светла тема (SSIM
+1{,}000000) --- илюстрира метода от §\ref{subsec:motion_scoring}.}
+
+За разлика от по-ранния прототип, където \code{image} на iOS липсваше по програмния
+път, а \code{context\_flyout} на Windows се изключваше заради нестабилно уеб
+съдържание, и двете страници вече присъстват в пълния корпус: \code{context\_flyout}
+на Windows постига SSIM 1{,}000000, а единствените остатъчни разлики са събрани в
+\tabref{tab:worst} по-долу.
+
+\subsubsection{Всички остатъчни двойки под 1{,}000000}
+
+Прозрачността изисква да бъдат изброени \emph{всички} \boardLtOneTotal{} двойки от
+\boardPairsFmt{}, чието структурно сходство е под 1{,}000000 \tabref{tab:worst}.
+Таблицата се генерира автоматично от JSON докладите; нито един ред не е оставен с
+неизвестна причина.
+
+\input{generated/worst_table}
+
+Всички \textbf{\boardLtOneTotal{}} остатъчни двойки се
+разделят на три напълно обясними групи --- \textbf{нула} от тях са дефекти на
+\code{natui}:
+\begin{enumerate}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{6 двойки от различен растерен двигател за SVG} (\code{image\_button} на
+      Mac Catalyst, iOS и Windows; SSIM 0{,}999926--0{,}999998). Инструментът
+      \code{Maui.Resizetizer} (\code{Svg.Skia}) произвежда асиметрична кубична
+      апроксимация на иконата \code{cog.svg}, докато CoreGraphics (Apple) и Direct2D
+      (Windows) в \code{natui} я растеризират симетрично.
+\item \textbf{2 двойки с еднопикселно закръгляване в WinUI Composition}
+      (\code{windows/activity\_indicator}, светла и тъмна тема; SSIM
+      0{,}999996/0{,}999999). Четири от петте индикатора са с L1\,=\,0, а разликата е
+      само 1 пиксел на жълтия \code{ProgressRing} (\code{sp2}), където дори в самия
+      \code{MauiReference.exe} два еднакви 32$\times$32 индикатора се различават с
+      1 пиксел.
+\item \textbf{9 двойки с потвърдени дефекти в еталона .NET MAUI / системния слой}
+      (верифицирани като непоправени и в \mbox{.NET MAUI 11.0.20}):
+      \begin{itemize}[topsep=1pt,itemsep=0pt]
+      \item Android \code{image} (0{,}999942/0{,}999943): библиотеката Glide в еталона
+            не задава \code{Target.SIZE\_ORIGINAL}, предизвиквайки 5{,}36$\times$
+            изкуствено увеличаване на изображението;
+      \item Android \code{input\_controls} (0{,}999279/0{,}999870): дефект на Material
+            \code{ShapeableImageView} при клипа на ъгъла в еталона;
+      \item Windows \code{gap\_carousel\_position\_binding} (0{,}994989/0{,}994996):
+            преливане от +12~px в еталонния \code{CarouselView};
+      \item Windows \code{varied\_size\_selector} (0{,}991750/0{,}995574): артефакт на
+            WinUI \code{dwmcore} при границата $y \bmod 100 = 0$;
+      \item Windows \code{radio\_template\_from\_style\_light} (0{,}999999, 47~px):
+            еталонът изобразява три идентични XAML плочки нееднакво, докато \code{natui}
+            изобразява и трите еднакво и съвпада с първата плочка при L1\,=\,0.
+      \end{itemize}
+\end{enumerate}
+
+Визуални съпоставки за по един представител от всяка група са дадени в Приложение~В
+(Фиг.~\ref{fig:worst-windows-varied_size_selector}--\ref{fig:worst-windows-radio_template_from_style}).
+
+\subsection{Систематизация на нарушенията на независимостта}
+\label{subsec:taxonomy}
+
+Основният научен извод остава непроменен и се потвърждава още по-силно след
+достигането на \boardExactPct{}\,\% точно съвпадение: \emph{абстракцията не протича на
+границата на програмния интерфейс на контролите}. Съответствието
+„свойство\,$\rightarrow$\,native свойство“ се пренася директно. Протичанията се
+появяват там, където конкретен инструментариум или растерен двигател кодира
+\term{неизказана уговорка} \tabref{tab:taxonomy}.
+
+\begin{table}[H]
+\caption{Класове нарушения на независимостта и средства за откриването им}
+\label{tab:taxonomy}
+\centering\small
+\begin{tabular}{@{}L{0.7cm}L{5.2cm}L{4.0cm}L{3.6cm}@{}}
+\hline
+\textbf{№} & \textbf{Клас} & \textbf{Къде се проявява} & \textbf{Откриваем без екран?} \\
+\hline
+1 & допускания при наслагването & композиране на слоеве, прозрачност & не \\
+2 & геометрични конвенции & измерване и подреждане, отстъпи & \emph{да} \\
+3 & разрешаване на стойности и ред & стилове, \code{setter\_specificity} & \emph{да} \\
+4 & входове от средата и цветови профили & тема, ICC Display~P3 / sRGB & не \\
+5 & семантика на безопасните зони & ръбове, вложени изгледи & частично \\
+6 & поведение само от реализацията & \code{CollectionView}, шаблони & \emph{да} \\
+7 & дефекти в еталона / външен растеризатор & \code{Svg.Skia}, \code{dwmcore}, Glide & не \\
+\hline
+\end{tabular}
+\end{table}
+
+Типичните случаи, срещнати и отстранени по пътя към \boardExactPct{}\,\% съвпадение:
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Клас~1 (наслагване):} двуслоен фон на прозореца със системен ефект и
+      полупрозрачно покритие --- добавянето на непрозрачно запълване обезсилва ефекта
+      отдолу.
+\item \textbf{Клас~2 (геометрични конвенции):} несиметрично отчитане на външния
+      отстъп между \code{measure} и \code{arrange}, както и половинпикселно свиване на
+      контура при отсичане (\code{clip}).
+\item \textbf{Клас~3 (ред и наличие):} разликата между „незададено“ свойство и
+      „зададено на стойността по подразбиране“ в \code{sparse\_property\_store}, както и
+      минимална ширина, наложена от системния стил.
+\item \textbf{Клас~4 (среда и профили):} наследяване на системната тема и
+      нормализиране на вградения Display~P3 ICC профил към sRGB при оценяване.
+\item \textbf{Клас~5 (безопасни зони):} двойно отчитане на системния отстъп на
+      мобилна среда спрямо настолна, където същият изходен код дава различно поведение.
+\item \textbf{Клас~6 (поведение от реализацията):} показване на заглавки и подложки в
+      \code{CollectionView} според комбинацията от вид оформление и групиране.
+\item \textbf{Клас~7 (не са дефекти на \code{natui}):} асиметрия на \code{Svg.Skia},
+      еднопикселно закръгляване в WinUI Composition и потвърдените дефекти в еталона
+      .NET MAUI 10.0.130/11.0.20 \tabref{tab:worst}.
+\end{itemize}
+
+Тъй като класове~1, 4, 5 и 7 са невидими без сравнение на изображения, а класове~2, 3 и
+6 се откриват най-евтино с модулни тестове, двете средства са строго допълващи се и
+измервателният конвейер трябва да се изгражда успоредно с библиотеката.
+
+\subsection{Цена на реализацията}
+\label{subsec:cost}
+
+\subsubsection{Размер на артефакта в Release (Mac Catalyst)}
+
+Измерването е проведено върху току-що компилираните Release артефакти в
+\code{arm64} (\code{-O3 -DNDEBUG -std=c++2c}, \code{NATUI\_DEVFLOW=OFF}) за пълното
+приложение с всички \boardPages{} AOT-компилирани XAML страници, като отрязването на
+символите (\code{strip -x}) е изпълнено върху временни копия в \code{/tmp} без промяна
+на оригиналите \tabref{tab:size}.
+
+\begin{table}[H]
+\caption{Размер на Release артефактите на Mac Catalyst и хост инструмента (MiB, $2^{20}$~B)}
+\label{tab:size}
+\centering\small
+\begin{tabular}{@{}L{5.6cm}rrr@{}}
+\hline
+\textbf{Артефакт} & \textbf{Суров} & \textbf{Отрязан} & \textbf{Главен бинарник} \\
+\hline
+\mbox{.NET MAUI 10.0.130} (\code{MauiReference.app}) & 68{,}86 & 50{,}28 & 31{,}43 \\
+\code{natui} (\code{natui\_parity\_runner.app}, AOT) & 2{,}99  & \textbf{2{,}08} & 2{,}08 \\
+\emph{съотношение (само код / с 0{,}77~MiB ресурси)} & 23{,}0$\times$ & \textbf{24{,}1$\times$ / 17{,}6$\times$} & 15{,}1$\times$ \\
+\hline
+\code{natui-xamlc} (хост Release инструмент) & --- & --- & 1{,}09 \\
+\hline
+\end{tabular}
+\end{table}
+
+Отрязаният \code{natui\_parity\_runner} (\code{2\,184\,896~B}) съдържа кода на ядрото,
+UIKit слоя и всички \boardPages{} AOT-компилирани XAML страници в следната структура
+(\code{size -m}): \code{\_\_TEXT} --- 1{,}78~MiB (\code{\_\_text} --- 1{,}44~MiB,
+\code{\_\_const} --- 0{,}04~MiB, \code{\_\_cstring} --- 0{,}04~MiB),
+\code{\_\_DATA\_CONST} --- 0{,}12~MiB и \code{\_\_DATA} --- 0{,}05~MiB. За честност:
+\code{MauiReference.app} включва 0{,}77~MiB ресурси в \code{Contents/Resources/}, докато
+\code{natui\_parity\_runner.app} чете същите ресурси от външен път; дори при прибавяне
+на идентичните 0{,}77~MiB към \code{natui}, пакетът остава \textbf{17{,}6$\times$}
+по-малък (2{,}85 срещу 50{,}28~MiB).
+
+Особено показателно е сравнението с предишния прототип на същия език (\code{\#embed} +
+\code{constexpr} шаблонен парсер), който на Mac Catalyst заемаше 22{,}13~MiB: замяната
+му с AOT компилатора \code{natui-xamlc} и единната схема намали декларативния артефакт
+\textbf{над десет пъти} (от 22{,}13~MiB на 2{,}08~MiB).
+
+За референтния еталон на другите платформи Release артефактите бяха измерени
+(iOS Simulator: 48{,}66~MiB отрязан; Android APK: 28{,}63~MiB файл / 40{,}79~MiB
+разопакован само за \code{arm64-v8a}), но съответните \code{natui} Release пакети не са
+компилирани за тази ревизия и се отчитат честно като \emph{неизмерени}.
+
+\subsubsection{Бюджет за заделяния и микробенчмарк}
+
+Автоматизираният тест \code{allocation\_budget} в
+\code{tests/core/core\_and\_allocation\_tests.cpp} потвърждава \textbf{най-много 1
+заделяне в купчината} за нестилизиран \code{button} (0 заделени слота в
+\code{sparse\_property\_store}, липсващ \code{node\_extras}, \code{sizeof(node) <= 256}).
+Локалният микробенчмарк \code{natui\_alloc\_bench} (в \textbf{Debug} конфигурация
+\code{build/headless/}, предупреждение от Google Benchmark) отчита:
+\begin{itemize}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \code{BM\_CreateUnstyledButtonNode}: \textbf{65{,}7~ns} (4\,243\,517 итерации);
+\item \code{BM\_MaterializeAndLayoutGrid}: \textbf{68{,}2~$\mu$s} (4\,114 итерации).
+\end{itemize}
+Тъй като стойностите са от Debug компилация, те служат само като горна граница за
+реалната скорост в Release.
+
+\subsubsection{Съответствие с регистрираните хипотези}
+
+\begin{table}[H]
+\caption{Съответствие между предварително регистрираните хипотези и измереното за \code{natui}}
+\label{tab:hypotheses}
+\centering\small
+\begin{tabular}{@{}L{1.4cm}L{5.6cm}L{6.6cm}@{}}
+\hline
+\textbf{№} & \textbf{Прогноза} & \textbf{Статус и измерено за \code{natui}} \\
+\hline
+H1 & многократно по-малък артефакт в Release &
+     \textbf{потвърдена на Mac Catalyst}: 24{,}1$\times$ по-малък само код
+     (17{,}6$\times$ с ресурсите); iOS/Android/Windows Release неизмерени за \code{natui} \\
+H2a & по-малка следа на паметта (RSS) &
+     \textbf{неизмерена} като RSS на процес; потвърден е бюджетът $\leq$1 заделяне за възел \\
+H2b-1 & по-бързо студено стартиране (TTFF) & \textbf{неизмерена} за \code{natui} \\
+H2b-2 & предимство при разположението & \textbf{неизмерена} сравнително; базова Debug стойност 68{,}2~$\mu$s \\
+H2b-3 & липса на разлика при установен режим & \textbf{неизмерена} за \code{natui} \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Ограничения на изследването}
+\label{subsec:limitations}
+
+\begin{enumerate}[topsep=2pt,itemsep=1pt,leftmargin=*]
+\item \textbf{Липсващи сравнителни измервания за производителност.} За \code{natui}
+      все още не са измерени сравнително TTFF, RSS и времето за кадър спрямо еталона
+      (отчетени честно в \tabref{tab:hypotheses}), а Release размерът на \code{natui} е
+      измерен само на Mac Catalyst.
+\item \textbf{Изолация на процесите.} Всяка страница се заснема в отделен процес,
+      затова конвейерът не измерва директно освобождаването на памет при навигация
+      (то се проверява от модулни тестове под ASan/UBSan).
+\item \textbf{Обвързаност с конкретна версия на еталона.} Оценките са спрямо
+      \mbox{.NET MAUI 10.0.130} (с контролна проверка срещу \mbox{11.0.20} само за
+      документираните 9 дефекта на еталона).
+\item \textbf{Липса на външен оракул за Linux GTK4.} Петата платформа се верифицира
+      чрез реални GTK4 модулни тестове, но не участва в попикселното сравнение.
+\end{enumerate}

@@ -1,0 +1,54 @@
+name: natui CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  macos:
+    name: macOS (Headless, ASan/UBSan, TSan, Tidy, Mac Catalyst, iOS Sim)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & test headless + sanitizers + maccatalyst
+        run: |
+          ./tools/gate.sh --fast
+          ./tools/gate.sh tsan ios
+
+  linux:
+    name: Linux (GCC, Clang, GTK4, MSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build ccache clang g++ libgtk-4-dev xvfb dbus-x11 pkg-config libgtest-dev libpugixml-dev
+      - name: Build & test linux-gtk4
+        run: |
+          cmake --preset linux-gtk4
+          cmake --build --preset linux-gtk4
+          xvfb-run -a ctest --preset linux-gtk4 --output-on-failure
+
+  android:
+    name: Android (NDK arm64-v8a)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build android preset
+        run: |
+          cmake --preset android
+          cmake --build --preset android
+
+  windows:
+    name: Windows (MSVC WinUI 3 + mingw-w64 core)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & test headless on MSVC
+        run: |
+          cmake --preset headless
+          cmake --build --preset headless
+          ctest --preset headless --output-on-failure

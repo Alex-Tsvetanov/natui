@@ -1,0 +1,53 @@
+# Build & cache artifacts
+/build/
+.cache/
+cmake-build-*/
+out/
+compile_commands.json
+compile_flags.txt
+
+# Local read-only reference & visual parity captures (kept out of git!)
+.reference/
+.captures/
+.natui_keep/
+
+# Package managers
+vcpkg_installed/
+.vcpkg/
+
+# Native build / package outputs
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.apk
+*.aab
+*.dex
+*.class
+*.dSYM/
+
+# IDE & OS clutter
+.DS_Store
+**/.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# LaTeX intermediates under docs/thesis
+docs/thesis/build/*
+!docs/thesis/build/Main.pdf
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.synctex.gz

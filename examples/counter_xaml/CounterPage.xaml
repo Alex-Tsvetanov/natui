@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="natui.examples.CounterPage"
+             Title="natui XAML Counter">
+    <VerticalStackLayout Padding="20" Spacing="12">
+        <Label x:Name="title_label" Text="natui AOT XAML" FontSize="24" />
+        <Button x:Name="tap_button" Text="Tap Me" Clicked="tap_clicked" />
+        <Entry x:Name="note_entry" Placeholder="Notes..." />
+    </VerticalStackLayout>
+</ContentPage>

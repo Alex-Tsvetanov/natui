@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+set(NATUI_BACKEND "@NATUI_BACKEND@")
+set(NATUI_DEVFLOW_ENABLED OFF)
+
+include("${CMAKE_CURRENT_LIST_DIR}/natuiTargets.cmake")
+
+check_required_components(natui)

@@ -1,0 +1,267 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "vcpkg-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "VCPKG_MANIFEST_FEATURES": "tests;benchmarks;xamlc"
+      }
+    },
+    {
+      "name": "headless",
+      "displayName": "Headless Debug",
+      "inherits": "vcpkg-base",
+      "binaryDir": "${sourceDir}/build/headless",
+      "cacheVariables": {
+        "NATUI_BACKEND": "headless",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "NATUI_DEVFLOW": "ON"
+      }
+    },
+    {
+      "name": "headless-release",
+      "displayName": "Headless Release (DevFlow OFF)",
+      "inherits": "vcpkg-base",
+      "binaryDir": "${sourceDir}/build/headless-release",
+      "cacheVariables": {
+        "NATUI_BACKEND": "headless",
+        "CMAKE_BUILD_TYPE": "Release",
+        "NATUI_DEVFLOW": "OFF",
+        "NATUI_BUILD_TESTS": "OFF",
+        "VCPKG_MANIFEST_FEATURES": "xamlc"
+      }
+    },
+    {
+      "name": "asan-ubsan",
+      "displayName": "Headless ASan + UBSan",
+      "inherits": "headless",
+      "binaryDir": "${sourceDir}/build/asan-ubsan",
+      "cacheVariables": {
+        "NATUI_ENABLE_ASAN_UBSAN": "ON"
+      }
+    },
+    {
+      "name": "tsan",
+      "displayName": "Headless TSan",
+      "inherits": "headless",
+      "binaryDir": "${sourceDir}/build/tsan",
+      "cacheVariables": {
+        "NATUI_ENABLE_TSAN": "ON"
+      }
+    },
+    {
+      "name": "tidy",
+      "displayName": "clang-tidy (CXX + OBJCXX + headers)",
+      "inherits": "headless",
+      "binaryDir": "${sourceDir}/build/tidy",
+      "cacheVariables": {
+        "NATUI_ENABLE_CLANG_TIDY": "ON"
+      }
+    },
+    {
+      "name": "maccatalyst",
+      "displayName": "Apple Mac Catalyst UIKit (native macOS)",
+      "inherits": "vcpkg-base",
+      "binaryDir": "${sourceDir}/build/maccatalyst",
+      "cacheVariables": {
+        "NATUI_BACKEND": "apple_uikit",
+        "NATUI_PLATFORM_VARIANT": "maccatalyst",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VCPKG_TARGET_TRIPLET": "arm64-maccatalyst",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/maccatalyst.cmake",
+        "VCPKG_MANIFEST_FEATURES": "tests;xamlc"
+      }
+    },
+    {
+      "name": "maccatalyst-release",
+      "displayName": "Apple Mac Catalyst UIKit Release",
+      "inherits": "maccatalyst",
+      "binaryDir": "${sourceDir}/build/maccatalyst-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "NATUI_DEVFLOW": "OFF",
+        "NATUI_BUILD_TESTS": "OFF",
+        "VCPKG_MANIFEST_FEATURES": "xamlc"
+      }
+    },
+    {
+      "name": "ios",
+      "displayName": "iOS Simulator UIKit (arm64)",
+      "inherits": "vcpkg-base",
+      "binaryDir": "${sourceDir}/build/ios",
+      "cacheVariables": {
+        "NATUI_BACKEND": "apple_uikit",
+        "NATUI_PLATFORM_VARIANT": "ios_sim",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_SYSROOT": "iphonesimulator",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "26.0",
+        "VCPKG_TARGET_TRIPLET": "arm64-ios-simulator",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets",
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "NATUI_BUILD_XAMLC": "OFF"
+      }
+    },
+    {
+      "name": "ios-release",
+      "displayName": "iOS Simulator Release",
+      "inherits": "ios",
+      "binaryDir": "${sourceDir}/build/ios-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "NATUI_DEVFLOW": "OFF",
+        "NATUI_BUILD_TESTS": "OFF",
+        "VCPKG_MANIFEST_FEATURES": ""
+      }
+    },
+    {
+      "name": "android",
+      "displayName": "Android NDK (arm64-v8a)",
+      "inherits": "vcpkg-base",
+      "binaryDir": "${sourceDir}/build/android",
+      "cacheVariables": {
+        "NATUI_BACKEND": "android",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VCPKG_TARGET_TRIPLET": "arm64-android",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/android-ndk.cmake",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-34",
+        "ANDROID_STL": "c++_static",
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "NATUI_BUILD_XAMLC": "OFF"
+      }
+    },
+    {
+      "name": "android-release",
+      "displayName": "Android NDK Release",
+      "inherits": "android",
+      "binaryDir": "${sourceDir}/build/android-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "NATUI_DEVFLOW": "OFF",
+        "NATUI_BUILD_TESTS": "OFF",
+        "VCPKG_MANIFEST_FEATURES": ""
+      }
+    },
+    {
+      "name": "linux-gtk4",
+      "displayName": "Linux GTK4 (system deps / Lima)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-gtk4",
+      "cacheVariables": {
+        "NATUI_BACKEND": "linux_gtk4",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "NATUI_DEVFLOW": "ON"
+      }
+    },
+    {
+      "name": "linux-gtk4-release",
+      "displayName": "Linux GTK4 Release",
+      "inherits": "linux-gtk4",
+      "binaryDir": "${sourceDir}/build/linux-gtk4-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "NATUI_DEVFLOW": "OFF",
+        "NATUI_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "linux-msan",
+      "displayName": "Linux Clang MSan",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-msan",
+      "cacheVariables": {
+        "NATUI_BACKEND": "headless",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "NATUI_ENABLE_MSAN": "ON",
+        "NATUI_DEVFLOW": "ON"
+      }
+    },
+    {
+      "name": "windows-winui",
+      "displayName": "Windows WinUI 3 (MSVC)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-winui",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "NATUI_BACKEND": "windows",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "VCPKG_MANIFEST_FEATURES": "tests;xamlc",
+        "NATUI_DEVFLOW": "ON"
+      }
+    },
+    {
+      "name": "windows-winui-release",
+      "displayName": "Windows WinUI 3 Release",
+      "inherits": "windows-winui",
+      "binaryDir": "${sourceDir}/build/windows-winui-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "NATUI_DEVFLOW": "OFF",
+        "NATUI_BUILD_TESTS": "OFF",
+        "VCPKG_MANIFEST_FEATURES": "xamlc"
+      }
+    },
+    {
+      "name": "windows-mingw",
+      "displayName": "Windows Core Cross-Check (mingw-w64)",
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/windows-mingw.cmake",
+      "binaryDir": "${sourceDir}/build/windows-mingw",
+      "cacheVariables": {
+        "NATUI_BACKEND": "windows",
+        "NATUI_PLATFORM_VARIANT": "mingw_probe",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "NATUI_BUILD_XAMLC": "OFF",
+        "NATUI_BUILD_TESTS": "ON",
+        "NATUI_DEVFLOW": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "headless", "configurePreset": "headless" },
+    { "name": "headless-release", "configurePreset": "headless-release" },
+    { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
+    { "name": "tsan", "configurePreset": "tsan" },
+    { "name": "tidy", "configurePreset": "tidy" },
+    { "name": "maccatalyst", "configurePreset": "maccatalyst" },
+    { "name": "maccatalyst-release", "configurePreset": "maccatalyst-release" },
+    { "name": "ios", "configurePreset": "ios" },
+    { "name": "ios-release", "configurePreset": "ios-release" },
+    { "name": "android", "configurePreset": "android" },
+    { "name": "android-release", "configurePreset": "android-release" },
+    { "name": "linux-gtk4", "configurePreset": "linux-gtk4" },
+    { "name": "linux-gtk4-release", "configurePreset": "linux-gtk4-release" },
+    { "name": "linux-msan", "configurePreset": "linux-msan" },
+    { "name": "windows-winui", "configurePreset": "windows-winui" },
+    { "name": "windows-winui-release", "configurePreset": "windows-winui-release" },
+    { "name": "windows-mingw", "configurePreset": "windows-mingw" }
+  ],
+  "testPresets": [
+    { "name": "headless", "configurePreset": "headless", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "asan-ubsan", "configurePreset": "asan-ubsan", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "tsan", "configurePreset": "tsan", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "maccatalyst", "configurePreset": "maccatalyst", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "ios", "configurePreset": "ios", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "android", "configurePreset": "android", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "linux-gtk4", "configurePreset": "linux-gtk4", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "linux-msan", "configurePreset": "linux-msan", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "windows-winui", "configurePreset": "windows-winui", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "windows-mingw", "configurePreset": "windows-mingw", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } }
+  ]
+}

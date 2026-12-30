@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="natui.tests.CounterPage"
+             Title="XAML Counter"
+             BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#121212}">
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Color x:Key="Accent">#512BD4</Color>
+            <x:Double x:Key="HeadingSize">24</x:Double>
+            <Style TargetType="Label">
+                <Setter Property="FontSize" Value="16" />
+            </Style>
+            <Style x:Key="PrimaryBtn" TargetType="Button">
+                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="TextColor" Value="White" />
+            </Style>
+            <DataTemplate x:Key="RowTemplate">
+                <Label Text="Row Item" />
+            </DataTemplate>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto"
+          ColumnDefinitions="*,120"
+          Padding="16"
+          RowSpacing="8"
+          ColumnSpacing="8">
+        <Label x:Name="heading_label"
+               Grid.Row="0"
+               Grid.Column="0"
+               Text="Counter"
+               FontSize="{StaticResource HeadingSize}" />
+        <Button x:Name="inc_button"
+                Grid.Row="0"
+                Grid.Column="1"
+                Text="+"
+                Clicked="inc_button_clicked"
+                Style="{StaticResource PrimaryBtn}" />
+        <Entry x:Name="name_entry"
+               Grid.Row="1"
+               Grid.Column="0"
+               Grid.ColumnSpan="2"
+               Text="{Binding Greeting, Mode=TwoWay}"
+               Placeholder="{OnPlatform Default=Name, MacCatalyst='Mac Name'}" />
+        <Label x:Name="count_label"
+               Grid.Row="2"
+               Grid.Column="0"
+               Text="{Binding Count, StringFormat='Clicks: {0}'}" />
+    </Grid>
+</ContentPage>
